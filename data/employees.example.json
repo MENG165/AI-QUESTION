@@ -1,0 +1,14 @@
+[
+  {
+    "employee_id": "demo-001",
+    "name": "示例员工一",
+    "department": "示例部门",
+    "base": "武汉"
+  },
+  {
+    "employee_id": "demo-002",
+    "name": "示例员工二",
+    "department": "示例部门",
+    "base": "北京"
+  }
+]

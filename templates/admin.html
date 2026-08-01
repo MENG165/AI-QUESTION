@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>后台管理</title>
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: "PingFang SC","Microsoft YaHei","Helvetica Neue",Arial,sans-serif;
+      background: #f5f6fa;
+      color: #333;
+      padding: 24px;
+    }
+
+    .header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 24px; flex-wrap: wrap; gap: 12px;
+    }
+    .header h1 { font-size: 22px; color: #2c3e50; }
+    .header .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    .btn {
+      padding: 10px 20px; border: none; border-radius: 8px;
+      font-size: 14px; font-weight: 600; cursor: pointer;
+      text-decoration: none; display: inline-block;
+    }
+    .btn-success { background: #27ae60; color: #fff; }
+    .btn-success:hover { background: #219a52; }
+    .btn-primary { background: #3498db; color: #fff; }
+    .btn-primary:hover { background: #2980b9; }
+    .btn-danger { background: #e74c3c; color: #fff; }
+    .btn-danger:hover { background: #c0392b; }
+    .btn-outline { background: #fff; color: #666; border: 1px solid #ddd; }
+    .btn-outline:hover { background: #f5f5f5; }
+    .btn-gold { background: #f0c040; color: #fff; }
+    .btn-gold:hover { background: #e0b030; }
+
+    .section-title {
+      font-size: 16px; font-weight: 700; color: #2c3e50;
+      margin-bottom: 12px; margin-top: 24px;
+    }
+    .section-title:first-child { margin-top: 0; }
+
+    .summary-row {
+      display: flex; gap: 16px; margin-bottom: 20px; flex-wrap: wrap;
+    }
+    .summary-item {
+      background: #fff; border-radius: 12px; padding: 16px 24px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06); text-align: center; min-width: 120px;
+    }
+    .summary-item .num { font-size: 28px; font-weight: 700; color: #2c3e50; }
+    .summary-item .label { font-size: 12px; color: #999; margin-top: 4px; }
+
+    .dist-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px;
+    }
+    .dist-card {
+      background: #fff; border-radius: 12px; padding: 20px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+    }
+    .dist-card h3 { font-size: 14px; color: #999; margin-bottom: 12px; }
+    .dist-bar {
+      display: flex; align-items: center; margin-bottom: 6px; gap: 8px;
+    }
+    .dist-bar .label { font-size: 13px; color: #666; width: 80px; flex-shrink: 0; }
+    .dist-bar .bar-bg { flex: 1; height: 20px; background: #ecf0f1; border-radius: 10px; overflow: hidden; }
+    .dist-bar .bar-fill {
+      height: 100%; border-radius: 10px; transition: width 0.3s;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 11px; color: #fff; font-weight: 600;
+    }
+    .dist-bar .count { font-size: 13px; color: #999; width: 30px; text-align: right; }
+
+    .table-wrap {
+      background: #fff; border-radius: 12px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06); overflow-x: auto;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th {
+      background: #f8f9fa; text-align: left; padding: 14px 16px;
+      color: #666; font-weight: 600; border-bottom: 2px solid #eee; white-space: nowrap;
+    }
+    td { padding: 12px 16px; border-bottom: 1px solid #f0f0f0; color: #555; }
+    tr:hover td { background: #fafafa; }
+
+    .score-badge {
+      display: inline-block;
+      padding: 4px 14px;
+      border-radius: 20px;
+      font-weight: 700;
+      font-size: 14px;
+    }
+    .score-high { background: #d4edda; color: #155724; }
+    .score-mid { background: #fff3cd; color: #856404; }
+    .score-low { background: #f8d7da; color: #721c24; }
+
+    .empty-state { text-align: center; padding: 60px 20px; color: #999; }
+    .empty-state .icon { font-size: 48px; margin-bottom: 12px; }
+
+    @media (max-width: 768px) {
+      .dist-grid { grid-template-columns: 1fr; }
+      .header { flex-direction: column; align-items: flex-start; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <h1>&#128202; 后台管理</h1>
+    <div class="actions">
+      <a href="/" class="btn btn-primary" target="_blank">&#128065; 大屏展示</a>
+      <a href="/lucky" class="btn btn-gold" target="_blank">&#127922; 抽奖管理</a>
+    </div>
+  </div>
+
+  {% set total = all_count %}
+
+  {% if total == 0 %}
+  <div class="empty-state">
+    <div class="icon">&#128204;</div>
+    <p>暂无答题数据</p>
+    <p style="font-size:13px;margin-top:6px;">等待用户扫码答题后，数据将在此展示</p>
+  </div>
+  {% else %}
+
+  {% set scores = answers | map(attribute='score_pct') | list %}
+  {% set avg_score = (scores | sum / scores | length) | round(1) if scores | length > 0 else 0 %}
+  {% set full_score = scores | select('eq', 100) | list | length %}
+
+  <div class="summary-row">
+    <div class="summary-item">
+      <div class="num">{{ total }}</div>
+      <div class="label">参与人数</div>
+    </div>
+    <div class="summary-item">
+      <div class="num">{{ avg_score }}%</div>
+      <div class="label">平均得分率</div>
+    </div>
+    <div class="summary-item">
+      <div class="num">{{ full_score }}</div>
+      <div class="label">满分人数</div>
+    </div>
+  </div>
+
+  <div class="dist-grid">
+    <div class="dist-card">
+      <h3>部门分布</h3>
+      {% set dept_max = dept_counts.values() | max | default(1) %}
+      {% for d in departments %}
+      {% set c = dept_counts.get(d, 0) %}
+      {% set pct = (c / dept_max * 100) | round %}
+      <div class="dist-bar">
+        <span class="label">{{ d }}</span>
+        <div class="bar-bg">
+          <div class="bar-fill" style="width:{{ pct }}%;background:#3498db">
+            {% if pct > 15 %}{{ c }}人{% endif %}
+          </div>
+        </div>
+        <span class="count">{{ c }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="dist-card">
+      <h3>区域分布</h3>
+      {% set region_max = region_counts.values() | max | default(1) %}
+      {% for r in regions %}
+      {% set c = region_counts.get(r, 0) %}
+      {% set pct = (c / region_max * 100) | round %}
+      <div class="dist-bar">
+        <span class="label">{{ r }}</span>
+        <div class="bar-bg">
+          <div class="bar-fill" style="width:{{ pct }}%;background:#e67e22">
+            {% if pct > 15 %}{{ c }}人{% endif %}
+          </div>
+        </div>
+        <span class="count">{{ c }}</span>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="section-title">&#128196; 答题者分数</div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>昵称</th>
+          <th>部门</th>
+          <th>区域</th>
+          <th>得分</th>
+          <th>得分率</th>
+          <th>提交时间</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for a in answers %}
+        {% set pct = a.get('score_pct',0) %}
+        {% set badge = 'score-high' if pct >= 80 else ('score-mid' if pct >= 60 else 'score-low') %}
+        <tr>
+          <td>{{ loop.revindex }}</td>
+          <td><strong>{{ a.nickname }}</strong></td>
+          <td>{{ a.department }}</td>
+          <td>{{ a.region }}</td>
+          <td><span class="score-badge {{ badge }}">{{ a.get('score','-') }}</span></td>
+          <td>{{ pct }}%</td>
+          <td style="white-space:nowrap;color:#999;">{{ a.created_at }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- 分页 -->
+  {% if total_pages > 1 %}
+  <div style="display:flex;justify-content:center;align-items:center;gap:8px;margin-top:16px;flex-wrap:wrap">
+    <a href="?page=1" class="btn btn-outline" style="padding:8px 14px;font-size:13px">首页</a>
+    <a href="?page={{ page-1 }}" class="btn btn-outline" style="padding:8px 14px;font-size:13px{{ ';pointer-events:none;opacity:0.4' if page <= 1 else '' }}">上一页</a>
+    <span style="font-size:13px;color:#666">第 {{ page }} / {{ total_pages }} 页</span>
+    <a href="?page={{ page+1 }}" class="btn btn-outline" style="padding:8px 14px;font-size:13px{{ ';pointer-events:none;opacity:0.4' if page >= total_pages else '' }}">下一页</a>
+    <a href="?page={{ total_pages }}" class="btn btn-outline" style="padding:8px 14px;font-size:13px">末页</a>
+  </div>
+  {% endif %}
+
+  <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap">
+    <a href="/api/export" class="btn btn-success">&#128229; 导出CSV</a>
+    {% if destructive_actions_enabled %}
+    <button class="btn btn-danger" onclick="clearData()">&#128465; 清除数据</button>
+    {% else %}
+    <button class="btn btn-danger" disabled title="需开启 ENABLE_DESTRUCTIVE_ADMIN_ACTIONS">&#128274; 清除功能已关闭</button>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <script>
+    function clearData() {
+      if (!confirm('确定要清除所有答题数据吗？此操作不可恢复！')) return;
+      fetch('/api/clear', { method: 'POST', headers: { 'X-Admin-Action': '1' } })
+        .then(r => r.json())
+        .then(data => {
+          if (data.ok) { alert('数据已清除'); location.reload(); }
+        })
+        .catch(() => alert('操作失败'));
+    }
+  </script>
+</body>
+</html>

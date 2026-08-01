@@ -1,0 +1,43 @@
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    container_name: quiz-test-db
+    environment:
+      POSTGRES_DB: quiz_app
+      POSTGRES_USER: quiz_app
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-quiz_test_pass}
+    volumes:
+      - quiz_test_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U quiz_app -d quiz_app"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks:
+      - quiz-test-net
+
+  app:
+    build: .
+    restart: unless-stopped
+    container_name: quiz-test-app
+    env_file: /opt/quiz-web/test/shared/.env.test
+    environment:
+      DATABASE_URL: postgresql+psycopg://quiz_app:${POSTGRES_PASSWORD:-quiz_test_pass}@db:5432/quiz_app
+      GUNICORN_BIND: 0.0.0.0:8000
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:18080:8000"
+    networks:
+      - quiz-test-net
+
+volumes:
+  quiz_test_pgdata:
+    name: quiz_test_pgdata
+
+networks:
+  quiz-test-net:
+    name: quiz_test_net
+    external: true

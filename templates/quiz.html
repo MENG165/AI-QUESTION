@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>AI灵魂问卷</title>
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: "PingFang SC","Microsoft YaHei","Helvetica Neue",Arial,sans-serif;
+      background: #f5f0eb url('{{ url_for("static", filename="bg_new.webp") }}') center center / cover no-repeat;
+      background-attachment: fixed;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .quiz-card {
+      background: rgba(255,255,255,0.92);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border-radius: 20px;
+      padding: 28px 24px;
+      max-width: 480px;
+      width: 100%;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.15);
+    }
+
+    /* 用户信息填写区 */
+    #infoView { display: block; }
+    #infoView.hidden { display: none; }
+    .info-title {
+      text-align: center;
+      font-size: 20px;
+      font-weight: 700;
+      color: #333;
+      margin-bottom: 6px;
+    }
+    .info-sub {
+      text-align: center;
+      font-size: 13px;
+      color: #999;
+      margin-bottom: 24px;
+    }
+    .form-group {
+      margin-bottom: 16px;
+    }
+    .form-group label {
+      display: block;
+      font-size: 14px;
+      font-weight: 600;
+      color: #555;
+      margin-bottom: 6px;
+    }
+    .form-group input,
+    .form-group select {
+      width: 100%;
+      padding: 12px 14px;
+      border: 2px solid #e8e8e8;
+      border-radius: 10px;
+      font-size: 15px;
+      outline: none;
+      transition: border-color 0.2s;
+      background: #fff;
+    }
+    .form-group input:focus,
+    .form-group select:focus {
+      border-color: #667eea;
+    }
+    .form-row {
+      display: flex;
+      gap: 12px;
+    }
+    .form-row .form-group { flex: 1; }
+    .start-btn {
+      width: 100%;
+      padding: 14px;
+      margin-top: 8px;
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+    .start-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .start-btn:not(:disabled):hover { opacity: 0.9; }
+
+    /* 答题区 */
+    #quizView { display: none; }
+    #quizView.visible { display: block; }
+    .quiz-header {
+      text-align: center;
+      margin-bottom: 16px;
+    }
+    .quiz-header h1 { font-size: 18px; color: #333; font-weight: 700; }
+    .quiz-header p { font-size: 12px; color: #999; margin-top: 4px; }
+
+    .progress-bar {
+      display: flex;
+      gap: 6px;
+      justify-content: center;
+      margin-bottom: 16px;
+    }
+    .progress-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: #ddd;
+      transition: all 0.3s;
+    }
+    .progress-dot.active { background: #667eea; width: 28px; border-radius: 5px; }
+    .progress-dot.done { background: #2ecc71; }
+
+    .question-text {
+      font-size: 16px;
+      color: #222;
+      font-weight: 600;
+      line-height: 1.5;
+      margin-bottom: 16px;
+      min-height: 48px;
+    }
+    .options { display: flex; flex-direction: column; gap: 10px; }
+    .option-btn {
+      display: block; width: 100%;
+      padding: 13px 16px;
+      border: 2px solid #e8e8e8;
+      border-radius: 12px;
+      background: #fafafa;
+      font-size: 14px;
+      color: #333;
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .option-btn:hover { border-color: #667eea; background: #f0f2ff; }
+    .option-btn.selected {
+      border-color: #667eea;
+      background: #eef0ff;
+      color: #4a5bc7;
+      font-weight: 600;
+    }
+    .option-btn .key {
+      display: inline-block;
+      width: 26px; height: 26px;
+      line-height: 26px;
+      text-align: center;
+      border-radius: 50%;
+      background: #e8e8e8;
+      color: #666;
+      font-weight: 700;
+      font-size: 12px;
+      margin-right: 10px;
+    }
+    .option-btn.selected .key { background: #667eea; color: #fff; }
+
+    .nav-row {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 18px;
+      gap: 10px;
+    }
+    .nav-btn {
+      padding: 11px 0;
+      border: none;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s;
+      flex: 1;
+    }
+    .nav-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+    .nav-btn.prev {
+      background: #f0f0f0;
+      color: #666;
+    }
+    .nav-btn.next {
+      background: #667eea;
+      color: #fff;
+    }
+    .nav-btn.submit {
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      color: #fff;
+    }
+    .nav-btn:not(:disabled):hover { opacity: 0.85; }
+
+    /* 成功页 */
+    #successView { display: none; }
+    #successView.visible { display: block; }
+    .success-msg { text-align: center; padding: 30px 0; }
+    .success-msg .icon { font-size: 48px; margin-bottom: 12px; }
+    .success-msg h2 { font-size: 20px; color: #333; margin-bottom: 8px; }
+    .success-msg p { font-size: 14px; color: #999; line-height: 1.6; }
+
+    .error-msg {
+      color: #e74c3c;
+      font-size: 13px;
+      text-align: center;
+      margin-top: 8px;
+      display: none;
+    }
+    .loading-overlay {
+      position: fixed; top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: rgba(0,0,0,0.3);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 999;
+    }
+    .loading-overlay.visible { display: flex; }
+    .spinner {
+      width: 48px; height: 48px;
+      border: 4px solid #fff;
+      border-top-color: transparent;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <div class="loading-overlay" id="loadingOverlay"><div class="spinner"></div></div>
+
+  <div class="quiz-card">
+
+    {% if not quiz_open %}
+    <!-- ===== 问卷已关闭 ===== -->
+    <div style="text-align:center;padding:40px 20px">
+      <div style="font-size:48px;margin-bottom:16px">&#128274;</div>
+      <div style="font-size:22px;font-weight:700;color:#333;margin-bottom:8px">问卷已关闭</div>
+      <div style="font-size:14px;color:#999;margin-bottom:4px">答题通道已于 {{ deadline.strftime("%m月%d日 %H:%M") }} 关闭</div>
+      <div style="font-size:13px;color:#bbb;margin-top:16px">感谢参与！</div>
+    </div>
+    {% else %}
+
+    <!-- ===== 信息填写页 ===== -->
+    <div id="infoView">
+      <div class="info-title">&#128221; AI灵魂问卷等你来答！</div>
+      <div class="info-sub" style="color:#c49b00;font-size:14px">&#128161; 分数仅供娱乐，不做任何参考哦~</div>
+
+      <div class="form-group">
+        <label>姓名</label>
+        <input type="text" id="nicknameInput" maxlength="30">
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>所属部门</label>
+          <select id="deptSelect">
+            <option value="">请选择部门</option>
+            {% for d in departments %}
+            <option value="{{ d }}">{{ d }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label>所在区域</label>
+          <select id="regionSelect">
+            <option value="">请选择区域</option>
+            {% for r in regions %}
+            <option value="{{ r }}">{{ r }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <button class="start-btn" id="startBtn" disabled>开始答题</button>
+      <div class="error-msg" id="infoError"></div>
+    </div>
+
+    <!-- ===== 答题页 ===== -->
+    <div id="quizView">
+      <div class="quiz-header">
+        <h1>AI灵魂问卷</h1>
+        <p id="userInfoBar"></p>
+      </div>
+      <div class="progress-bar" id="progressBar"></div>
+      <div class="question-text" id="questionText"></div>
+      <div class="options" id="optionsContainer"></div>
+      <div class="nav-row">
+        <button class="nav-btn prev" id="prevBtn">&#8592; 上一题</button>
+        <button class="nav-btn next" id="nextBtn">下一题 &#8594;</button>
+        <button class="nav-btn submit" id="submitBtn" style="display:none">&#10003; 提交全部</button>
+      </div>
+      <div class="error-msg" id="quizError"></div>
+    </div>
+
+    <!-- ===== 提交成功页 ===== -->
+    <div id="successView">
+      <div class="success-msg">
+        <div class="icon">&#127942;</div>
+        <h2>答题完成！</h2>
+        <div id="scoreDisplay" style="margin:16px 0">
+          <div style="font-size:56px;font-weight:800;color:#667eea;line-height:1" id="scoreNum"></div>
+          <div style="font-size:16px;color:#999;margin-top:4px" id="scorePct"></div>
+        </div>
+        <div style="background:#f0f2ff;border-radius:12px;padding:12px 16px;text-align:left;font-size:14px;color:#555;margin-bottom:16px" id="scoreDetail"></div>
+        <div style="background:#e8f5e9;border-radius:12px;padding:10px 16px;font-size:14px;color:#2e7d32;margin-bottom:12px;border:1px solid #c8e6c9">
+          &#10004; 提交成功  <span id="submitTime" style="color:#666;font-size:13px;font-weight:400"></span>
+        </div>
+        <p>你的观点已上墙，去大屏看弹幕吧</p>
+        <button class="start-btn" onclick="sessionStorage.removeItem('quiz_request_id');location.reload()" style="margin-top:20px;max-width:200px">再答一次</button>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <script>
+    (function() {
+      const questions = {{ questions | tojson }};
+      const totalQ = questions.length;
+      const requestId = sessionStorage.getItem('quiz_request_id') ||
+        (window.crypto && crypto.randomUUID ? crypto.randomUUID() :
+          'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+            const r = Math.random() * 16 | 0;
+            const v = c === 'x' ? r : (r & 0x3 | 0x8);
+            return v.toString(16);
+          }));
+      sessionStorage.setItem('quiz_request_id', requestId);
+
+      // DOM 引用
+      const infoView = document.getElementById('infoView');
+      const quizView = document.getElementById('quizView');
+      const successView = document.getElementById('successView');
+      const loadingOverlay = document.getElementById('loadingOverlay');
+
+      const nicknameInput = document.getElementById('nicknameInput');
+      const deptSelect = document.getElementById('deptSelect');
+      const regionSelect = document.getElementById('regionSelect');
+      const startBtn = document.getElementById('startBtn');
+      const infoError = document.getElementById('infoError');
+
+      const userInfoBar = document.getElementById('userInfoBar');
+      const progressBar = document.getElementById('progressBar');
+      const questionText = document.getElementById('questionText');
+      const optionsContainer = document.getElementById('optionsContainer');
+      const prevBtn = document.getElementById('prevBtn');
+      const nextBtn = document.getElementById('nextBtn');
+      const submitBtn = document.getElementById('submitBtn');
+      const quizError = document.getElementById('quizError');
+
+      // 状态
+      let currentPage = 0;
+      const selectedAnswers = {};  // { question_id: "A" }
+
+      // ===== 信息页逻辑 =====
+      function checkInfoReady() {
+        const ok = nicknameInput.value.trim() !== '' &&
+                   deptSelect.value !== '' &&
+                   regionSelect.value !== '';
+        startBtn.disabled = !ok;
+      }
+      nicknameInput.addEventListener('input', checkInfoReady);
+      deptSelect.addEventListener('change', checkInfoReady);
+      regionSelect.addEventListener('change', checkInfoReady);
+
+      startBtn.addEventListener('click', function() {
+        if (this.disabled) return;
+        infoView.classList.add('hidden');
+        infoView.style.display = 'none';
+        quizView.classList.add('visible');
+        quizView.style.display = 'block';
+
+        const dept = deptSelect.value;
+        const region = regionSelect.value;
+        const nick = nicknameInput.value.trim();
+        userInfoBar.textContent = nick + ' · ' + dept + ' · ' + region;
+
+        renderProgress();
+        renderQuestion(0);
+      });
+
+      // ===== 答题逻辑 =====
+      function renderProgress() {
+        progressBar.innerHTML = '';
+        for (let i = 0; i < totalQ; i++) {
+          const dot = document.createElement('div');
+          dot.className = 'progress-dot';
+          if (i === currentPage) dot.classList.add('active');
+          else if (selectedAnswers[questions[i].id]) dot.classList.add('done');
+          progressBar.appendChild(dot);
+        }
+      }
+
+      function renderQuestion(idx) {
+        const q = questions[idx];
+        questionText.textContent = (idx + 1) + '/' + totalQ + '  ' + q.text;
+        optionsContainer.innerHTML = '';
+
+        q.options.forEach(opt => {
+          const btn = document.createElement('button');
+          btn.className = 'option-btn';
+          const keySpan = document.createElement('span');
+          keySpan.className = 'key';
+          keySpan.textContent = opt.key;
+          btn.appendChild(keySpan);
+          btn.appendChild(document.createTextNode(opt.text));
+          btn.dataset.key = opt.key;
+
+          // 恢复已选状态
+          if (selectedAnswers[q.id] === opt.key) {
+            btn.classList.add('selected');
+          }
+
+          btn.addEventListener('click', function() {
+            optionsContainer.querySelectorAll('.option-btn').forEach(b => b.classList.remove('selected'));
+            this.classList.add('selected');
+            selectedAnswers[q.id] = this.dataset.key;
+            renderProgress();
+            quizError.style.display = 'none';
+            // 最后一题时启用提交按钮
+            if (idx === totalQ - 1) {
+              submitBtn.disabled = false;
+            }
+          });
+          optionsContainer.appendChild(btn);
+        });
+
+        // 按钮状态
+        prevBtn.style.display = idx === 0 ? 'none' : 'block';
+        if (idx === totalQ - 1) {
+          nextBtn.style.display = 'none';
+          submitBtn.style.display = 'block';
+          submitBtn.disabled = !selectedAnswers[q.id];
+        } else {
+          nextBtn.style.display = 'block';
+          submitBtn.style.display = 'none';
+        }
+
+        renderProgress();
+      }
+
+      prevBtn.addEventListener('click', function() {
+        if (currentPage > 0) {
+          currentPage--;
+          renderQuestion(currentPage);
+        }
+      });
+
+      nextBtn.addEventListener('click', function() {
+        if (!selectedAnswers[questions[currentPage].id]) {
+          quizError.textContent = '请先选择本题答案';
+          quizError.style.display = 'block';
+          return;
+        }
+        if (currentPage < totalQ - 1) {
+          currentPage++;
+          renderQuestion(currentPage);
+        }
+      });
+
+      // ===== 提交 =====
+      submitBtn.addEventListener('click', function() {
+        // 检查是否有未答的题
+        const unanswered = [];
+        for (const q of questions) {
+          if (!selectedAnswers[q.id]) {
+            unanswered.push(q.id);
+          }
+        }
+        if (unanswered.length > 0) {
+          // 跳转到第一道未答的题
+          currentPage = questions.findIndex(q => q.id === unanswered[0]);
+          renderQuestion(currentPage);
+          quizError.textContent = '还有题目未作答，请完成所有题目';
+          quizError.style.display = 'block';
+          return;
+        }
+
+        this.disabled = true;
+        this.textContent = '提交中...';
+        loadingOverlay.classList.add('visible');
+
+        // 构建提交数据
+        const answers = [];
+        for (const q of questions) {
+          const key = selectedAnswers[q.id];
+          answers.push({ question_id: q.id, answer: key });
+        }
+
+        fetch('/api/submit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            request_id: requestId,
+            nickname: nicknameInput.value.trim(),
+            department: deptSelect.value,
+            region: regionSelect.value,
+            answers: answers,
+          })
+        })
+        .then(r => r.json())
+        .then(data => {
+          loadingOverlay.classList.remove('visible');
+          if (data.ok) {
+            quizView.classList.remove('visible');
+            quizView.style.display = 'none';
+            successView.classList.add('visible');
+            successView.style.display = 'block';
+            if (data.record && data.record.score) {
+              document.getElementById('scoreNum').textContent = data.record.score;
+              document.getElementById('scorePct').textContent = '得分率 ' + data.record.score_pct + '%';
+              var total = data.record.score.split('/')[1];
+              var correct = data.record.score.split('/')[0];
+              var wrong = total - correct;
+              document.getElementById('scoreDetail').textContent = '✅ 答对 ' + correct + ' 题 | ❌ 答错 ' + wrong + ' 题 | 📊 共 ' + total + ' 题';
+            }
+            if (data.record && data.record.created_at) {
+              document.getElementById('submitTime').textContent = '提交时间：' + data.record.created_at;
+            }
+          } else {
+            quizError.textContent = data.msg || '提交失败';
+            quizError.style.display = 'block';
+            this.disabled = false;
+            this.textContent = '提交全部';
+          }
+        })
+        .catch(() => {
+          loadingOverlay.classList.remove('visible');
+          quizError.textContent = '网络错误，请重试';
+          quizError.style.display = 'block';
+          this.disabled = false;
+          this.textContent = '提交全部';
+        });
+      });
+
+      // 补充成功页的提交数量
+      // 使用 MutationObserver 或直接修改
+      const origSubmit = submitBtn.textContent;
+      // 在成功页注入数量
+    })();
+  </script>
+</body>
+</html>

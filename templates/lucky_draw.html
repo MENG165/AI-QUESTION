@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI灵魂拷问 - 幸运抽奖</title>
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: "PingFang SC","Microsoft YaHei","Helvetica Neue",Arial,sans-serif;
+      background: #0a0a1a;
+      min-height: 100vh;
+      color: #fff;
+      overflow-x: hidden;
+    }
+
+    /* ===== 顶部导航 ===== */
+    .nav {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 16px 32px; background: rgba(255,255,255,0.03);
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+    .nav-title { font-size: 18px; font-weight: 700; color: #f0c040; letter-spacing: 0.1em; }
+    .nav-tabs { display: flex; gap: 4px; }
+    .nav-tab {
+      padding: 8px 20px; border-radius: 8px; cursor: pointer;
+      font-size: 14px; color: rgba(255,255,255,0.5); transition: all 0.2s;
+      border: none; background: transparent;
+    }
+    .nav-tab:hover { color: #fff; background: rgba(255,255,255,0.05); }
+    .nav-tab.active { color: #fff; background: rgba(240,192,64,0.15); color: #f0c040; }
+
+    /* ===== 抽奖主界面 ===== */
+    .draw-section {
+      display: flex; flex-direction: column; align-items: center;
+      padding: 40px 20px 20px; min-height: 60vh;
+    }
+    .prize-title {
+      font-size: 28px; font-weight: 700; color: rgba(255,255,255,0.3);
+      letter-spacing: 0.15em; margin-bottom: 8px;
+    }
+    .prize-title .highlight { color: #f0c040; }
+
+    .prize-selector {
+      display: flex; gap: 16px; margin-bottom: 32px; flex-wrap: wrap; justify-content: center;
+    }
+    .prize-btn {
+      padding: 12px 32px; border-radius: 12px; cursor: pointer;
+      font-size: 16px; font-weight: 600; transition: all 0.3s;
+      border: 2px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.03);
+      color: rgba(255,255,255,0.6); position: relative;
+    }
+    .prize-btn:hover { border-color: rgba(240,192,64,0.3); color: #fff; }
+    .prize-btn.active {
+      border-color: #f0c040; color: #fff;
+      background: rgba(240,192,64,0.1);
+      box-shadow: 0 0 30px rgba(240,192,64,0.1);
+    }
+    .prize-btn .remain {
+      position: absolute; top: -8px; right: -8px;
+      background: #e74c3c; color: #fff; font-size: 11px;
+      padding: 2px 8px; border-radius: 10px; font-weight: 700;
+    }
+    .prize-btn .remain.zero { background: #666; }
+
+    /* ===== 抽奖展示区 ===== */
+    .stage {
+      position: relative; width: 100%; max-width: 800px;
+      min-height: 200px; display: flex; flex-direction: column;
+      align-items: center; justify-content: flex-start;
+      padding: 24px 16px 16px; margin-bottom: 24px;
+    }
+    .stage-bg {
+      position: absolute; width: 100%; height: 100%;
+      background: radial-gradient(ellipse at center, rgba(240,192,64,0.06) 0%, transparent 70%);
+      border-radius: 24px;
+      border: 1px solid rgba(240,192,64,0.08);
+    }
+    .winner-display {
+      position: relative; z-index: 1; text-align: center;
+    }
+    .winner-name {
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      font-weight: 900; color: #f0c040;
+      text-shadow: 0 0 40px rgba(240,192,64,0.3);
+      min-height: 1.2em; line-height: 1.2;
+      transition: all 0.1s;
+    }
+    .winner-name.rolling { font-size: clamp(2rem, 4vw, 3rem); }
+    .winner-name.rolling { animation: flicker 0.1s infinite; }
+    @keyframes flicker {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.7; }
+    }
+    .winner-name.won { animation: none; }
+    @keyframes winPulse {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+      100% { transform: scale(1); }
+    }
+    .winner-name.pulse { animation: winPulse 0.5s ease 3; }
+
+    .winner-sub {
+      font-size: 18px; color: rgba(255,255,255,0.4);
+      margin-top: 8px; min-height: 1.5em;
+    }
+    .winner-sub .dept { color: rgba(255,255,255,0.3); }
+    .winner-sub .base { color: #f0c040; }
+
+    /* 批量中奖展示 */
+    .winner-grid {
+      display: flex; flex-wrap: wrap; gap: 6px;
+      justify-content: center; max-height: 240px; overflow-y: auto;
+      padding: 4px; margin-top: 8px; width: 100%;
+    }
+    .winner-grid::-webkit-scrollbar { width: 4px; }
+    .winner-grid::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 2px; }
+    .winner-tag {
+      background: rgba(240,192,64,0.15); color: #f0c040; font-weight: 700;
+      padding: 4px 12px; border-radius: 16px; font-size: 13px;
+      border: 1px solid rgba(240,192,64,0.2); white-space: nowrap;
+      animation: tagIn 0.3s ease both;
+    }
+    @keyframes tagIn {
+      from { opacity: 0; transform: scale(0.8); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    .draw-btn {
+      padding: 16px 60px; border: none; border-radius: 16px;
+      font-size: 20px; font-weight: 700; cursor: pointer;
+      background: linear-gradient(135deg, #f0c040, #e67e22);
+      color: #fff; transition: all 0.3s;
+      box-shadow: 0 0 40px rgba(240,192,64,0.2);
+    }
+    .draw-btn:hover { transform: translateY(-2px); box-shadow: 0 0 60px rgba(240,192,64,0.3); }
+    .draw-btn:disabled { opacity: 0.3; cursor: not-allowed; transform: none; }
+
+    .draw-hint {
+      margin-top: 12px; font-size: 13px; color: rgba(255,255,255,0.2);
+    }
+
+    /* ===== 管理面板 ===== */
+    .admin-section { display: none; padding: 24px 32px; }
+    .admin-section.visible { display: block; }
+
+    .admin-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 20px;
+    }
+    .admin-card {
+      background: rgba(255,255,255,0.03); border-radius: 16px;
+      padding: 24px; border: 1px solid rgba(255,255,255,0.06);
+    }
+    .admin-card h3 { font-size: 16px; color: #f0c040; margin-bottom: 16px; }
+    .admin-card .stat {
+      display: flex; gap: 24px; margin-bottom: 16px; flex-wrap: wrap;
+    }
+    .admin-card .stat-item { text-align: center; }
+    .admin-card .stat-item .num { font-size: 24px; font-weight: 700; color: #fff; }
+    .admin-card .stat-item .label { font-size: 12px; color: rgba(255,255,255,0.4); }
+
+    .file-upload-area {
+      border: 2px dashed rgba(255,255,255,0.1); border-radius: 12px;
+      padding: 30px; text-align: center; cursor: pointer;
+      transition: all 0.2s; margin-bottom: 12px;
+    }
+    .file-upload-area:hover { border-color: rgba(240,192,64,0.3); background: rgba(240,192,64,0.03); }
+    .file-upload-area .icon { font-size: 36px; color: rgba(240,192,64,0.3); margin-bottom: 8px; }
+    .file-upload-area p { font-size: 14px; color: rgba(255,255,255,0.4); }
+    .file-upload-area input { display: none; }
+
+    .admin-table-wrap {
+      max-height: 300px; overflow-y: auto; margin-top: 12px;
+    }
+    .admin-table-wrap::-webkit-scrollbar { width: 4px; }
+    .admin-table-wrap::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 2px; }
+
+    .admin-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .admin-table th {
+      text-align: left; padding: 8px 12px; color: rgba(255,255,255,0.4);
+      border-bottom: 1px solid rgba(255,255,255,0.06); font-weight: 600;
+      position: sticky; top: 0; background: #0a0a1a;
+    }
+    .admin-table td { padding: 6px 12px; color: rgba(255,255,255,0.6); border-bottom: 1px solid rgba(255,255,255,0.03); }
+
+    .btn-sm {
+      padding: 8px 16px; border: none; border-radius: 8px;
+      font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.2s;
+    }
+    .btn-gold { background: #f0c040; color: #0a0a1a; }
+    .btn-gold:hover { opacity: 0.85; }
+    .btn-outline-light { background: transparent; border: 1px solid rgba(255,255,255,0.15); color: rgba(255,255,255,0.6); }
+    .btn-outline-light:hover { border-color: #e74c3c; color: #e74c3c; }
+    .btn-sm:disabled { opacity: 0.3; cursor: not-allowed; }
+
+    .success-toast {
+      position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+      background: rgba(240,192,64,0.9); color: #0a0a1a;
+      padding: 12px 24px; border-radius: 12px; font-weight: 600;
+      font-size: 15px; z-index: 999; display: none;
+      box-shadow: 0 0 40px rgba(240,192,64,0.3);
+    }
+    .error-toast {
+      position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+      background: rgba(231,76,60,0.9); color: #fff;
+      padding: 12px 24px; border-radius: 12px; font-weight: 600;
+      font-size: 15px; z-index: 999; display: none;
+    }
+
+    @media (max-width: 768px) {
+      .admin-grid { grid-template-columns: 1fr; }
+      .nav { padding: 12px 16px; flex-wrap: wrap; gap: 8px; }
+      .draw-section { padding: 24px 16px; }
+      .stage { min-height: 180px; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="success-toast" id="successToast"></div>
+  <div class="error-toast" id="errorToast"></div>
+
+  <!-- 顶部导航 -->
+  <div class="nav">
+    <div class="nav-title">&#127922; AI灵魂拷问 · 幸运抽奖</div>
+    <div class="nav-tabs">
+      <button class="nav-tab active" onclick="switchTab('draw')">&#127881; 抽奖</button>
+      <button class="nav-tab" onclick="switchTab('admin')">&#9881; 管理</button>
+    </div>
+  </div>
+
+  <!-- ===== 抽奖界面 ===== -->
+  <div class="draw-section" id="drawTab">
+    <div class="prize-title">&#127775; <span class="highlight" id="currentPrizeDisplay">选择奖品</span> &#127775;</div>
+
+    <div class="prize-selector" id="prizeSelector"></div>
+
+    <div class="stage">
+      <div class="stage-bg"></div>
+      <div class="winner-display">
+        <div class="winner-name" id="winnerName">点击抽奖</div>
+        <div class="winner-sub" id="winnerSub"></div>
+        <div class="winner-grid" id="winnerGrid" style="display:none"></div>
+      </div>
+    </div>
+
+    <button class="draw-btn" id="drawBtn" disabled onclick="startDraw()">&#127922; 开始抽奖</button>
+    <div class="draw-hint" id="drawHint">请先选择奖品类别</div>
+  </div>
+
+  <!-- ===== 管理界面 ===== -->
+  <div class="admin-section" id="adminTab">
+    <div class="admin-grid">
+      <!-- 导入员工 -->
+      <div class="admin-card">
+        <h3>&#128195; 导入员工名单</h3>
+        <div class="file-upload-area" onclick="document.getElementById('fileInput').click()">
+          <div class="icon">&#128196;</div>
+          <p>点击上传 Excel 文件<br><small style="color:rgba(255,255,255,0.2)">需包含：姓名、部门、base地 列</small></p>
+          <input type="file" id="fileInput" accept=".xlsx" onchange="importFile(this)">
+        </div>
+        <div id="importStatus"></div>
+      </div>
+
+      <!-- 员工与中奖统计 -->
+      <div class="admin-card">
+        <h3>&#128202; 数据概览</h3>
+        <div class="stat">
+          <div class="stat-item"><div class="num" id="statTotal">0</div><div class="label">总人数</div></div>
+          <div class="stat-item"><div class="num" id="statAvailable">0</div><div class="label">可抽人数</div></div>
+          <div class="stat-item"><div class="num" id="statDrawn">0</div><div class="label">已中奖</div></div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn-sm btn-gold" onclick="exportRecords()">&#128229; 导出中奖名单</button>
+          <button class="btn-sm btn-outline-light" onclick="resetData()">&#128465; 重置</button>
+        </div>
+      </div>
+
+      <!-- 中奖记录 -->
+      <div class="admin-card" style="grid-column:1/-1">
+        <h3>&#127942; 中奖记录</h3>
+        <div class="admin-table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>#</th><th>姓名</th><th>部门</th><th>base地</th><th>奖品</th><th>时间</th>
+              </tr>
+            </thead>
+            <tbody id="recordsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const destructiveActionsEnabled = {{ destructive_actions_enabled | tojson }};
+    let currentPrize = null;
+    let isDrawing = false;
+    let employees = [];
+    let rollCount = 0;
+
+    function showToast(message, type) {
+      const el = document.getElementById(type === 'error' ? 'errorToast' : 'successToast');
+      el.textContent = String(message || '');
+      el.style.display = 'block';
+      setTimeout(() => { el.style.display = 'none'; }, 3000);
+    }
+
+    async function apiJson(url, options) {
+      const response = await fetch(url, options);
+      let data = {};
+      try { data = await response.json(); } catch (_) {}
+      if (!response.ok && !data.msg) data.msg = '请求失败（' + response.status + '）';
+      return data;
+    }
+
+    function writeHeaders(extra) {
+      return Object.assign({ 'X-Admin-Action': '1' }, extra || {});
+    }
+
+    function switchTab(tab) {
+      document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+      if (tab === 'draw') {
+        document.querySelector('.nav-tab:first-child').classList.add('active');
+        document.getElementById('drawTab').style.display = '';
+        document.getElementById('adminTab').classList.remove('visible');
+      } else {
+        document.querySelector('.nav-tab:last-child').classList.add('active');
+        document.getElementById('drawTab').style.display = 'none';
+        document.getElementById('adminTab').classList.add('visible');
+        loadAdminData();
+      }
+    }
+
+    function renderPrizeButton(name, info) {
+      const btn = document.createElement('button');
+      btn.className = 'prize-btn';
+      btn.appendChild(document.createTextNode(name + ' '));
+      const remain = document.createElement('span');
+      remain.className = info.remain > 0 ? 'remain' : 'remain zero';
+      remain.textContent = info.remain > 0 ? String(info.remain) : '已完';
+      btn.appendChild(remain);
+      if (info.remain <= 0) {
+        btn.style.opacity = '0.4';
+        btn.disabled = true;
+      }
+      btn.addEventListener('click', () => selectPrize(name, btn));
+      return btn;
+    }
+
+    async function loadPrizes() {
+      const data = await apiJson('/api/lucky/prizes');
+      if (!data.ok) {
+        showToast(data.msg || '奖品数据加载失败', 'error');
+        return;
+      }
+      const selector = document.getElementById('prizeSelector');
+      selector.replaceChildren();
+      let firstAvailable = null;
+      let firstButton = null;
+      Object.entries(data.prizes || {}).forEach(([name, info]) => {
+        const btn = renderPrizeButton(name, info);
+        selector.appendChild(btn);
+        if (!firstAvailable && info.remain > 0) {
+          firstAvailable = name;
+          firstButton = btn;
+        }
+      });
+      if (firstAvailable && firstButton) selectPrize(firstAvailable, firstButton);
+      else {
+        currentPrize = null;
+        document.getElementById('drawBtn').disabled = true;
+        document.getElementById('drawHint').textContent = '所有奖品已抽完';
+      }
+    }
+
+    function selectPrize(name, button) {
+      currentPrize = name;
+      document.querySelectorAll('.prize-btn').forEach(b => b.classList.remove('active'));
+      button.classList.add('active');
+      document.getElementById('currentPrizeDisplay').textContent = name;
+      document.getElementById('drawBtn').disabled = false;
+      document.getElementById('drawHint').textContent = '点击按钮开始抽奖';
+    }
+
+    async function loadAvailableEmployees() {
+      const data = await apiJson('/api/lucky/employees');
+      if (!data.ok) throw new Error(data.msg || '获取员工失败');
+      employees = data.employees || [];
+      return data;
+    }
+
+    async function startDraw() {
+      if (isDrawing || !currentPrize) return;
+      if (!confirm('确定要一次性抽取所有“' + currentPrize + '”吗？')) return;
+      isDrawing = true;
+      const drawBtn = document.getElementById('drawBtn');
+      drawBtn.disabled = true;
+      drawBtn.textContent = '🎲 抽奖中...';
+      document.getElementById('winnerName').className = 'winner-name rolling';
+      document.getElementById('winnerSub').textContent = '';
+      document.getElementById('winnerGrid').style.display = 'none';
+      document.getElementById('winnerGrid').replaceChildren();
+
+      try {
+        if (employees.length === 0) await loadAvailableEmployees();
+        if (employees.length === 0) throw new Error('没有可抽奖的员工');
+        rollCount = 0;
+        doRollAll();
+      } catch (error) {
+        showToast(error.message, 'error');
+        resetDrawBtn();
+      }
+    }
+
+    function doRollAll() {
+      if (rollCount < 20) {
+        const employee = employees[Math.floor(Math.random() * employees.length)];
+        document.getElementById('winnerName').textContent = employee.name;
+        rollCount += 1;
+        setTimeout(doRollAll, 30 + rollCount * 3);
+        return;
+      }
+      apiJson('/api/lucky/draw_all', {
+        method: 'POST',
+        headers: writeHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ prize: currentPrize })
+      }).then(data => {
+        if (!data.ok) throw new Error(data.msg || '抽奖失败');
+        const winners = data.winners || [];
+        const winnerName = document.getElementById('winnerName');
+        winnerName.className = 'winner-name won pulse';
+        winnerName.textContent = '🎉 ' + winners.length + '人';
+        document.getElementById('winnerSub').textContent = '获得 ' + currentPrize + ' 🎉';
+        const grid = document.getElementById('winnerGrid');
+        grid.style.display = 'flex';
+        grid.replaceChildren();
+        winners.forEach((winner, index) => {
+          const tag = document.createElement('span');
+          tag.className = 'winner-tag';
+          tag.textContent = winner.name;
+          tag.style.animationDelay = (index * 0.05) + 's';
+          grid.appendChild(tag);
+        });
+        employees = [];
+        showToast('🎉 ' + winners.length + ' 人获得 ' + currentPrize + '！', 'success');
+        loadPrizes();
+        loadRecords();
+      }).catch(error => {
+        showToast(error.message, 'error');
+        document.getElementById('winnerName').className = 'winner-name';
+        document.getElementById('winnerName').textContent = '点击抽奖';
+      }).finally(resetDrawBtn);
+    }
+
+    function resetDrawBtn() {
+      isDrawing = false;
+      const btn = document.getElementById('drawBtn');
+      btn.disabled = !currentPrize;
+      btn.textContent = '🎲 开始抽奖';
+    }
+
+    function setImportStatus(message, success) {
+      const box = document.getElementById('importStatus');
+      box.replaceChildren();
+      const p = document.createElement('p');
+      p.style.color = success ? '#2ecc71' : '#e74c3c';
+      p.textContent = message;
+      box.appendChild(p);
+    }
+
+    async function importFile(input) {
+      const file = input.files[0];
+      if (!file) return;
+      if (!destructiveActionsEnabled) {
+        setImportStatus('名单覆盖功能当前已关闭', false);
+        input.value = '';
+        return;
+      }
+      if (!file.name.toLowerCase().endsWith('.xlsx') || file.size > 5 * 1024 * 1024) {
+        setImportStatus('仅支持不超过 5MB 的 .xlsx 文件', false);
+        input.value = '';
+        return;
+      }
+      const formData = new FormData();
+      formData.append('file', file);
+      setImportStatus('导入中...', true);
+      const data = await apiJson('/api/lucky/import', {
+        method: 'POST',
+        headers: writeHeaders(),
+        body: formData
+      });
+      if (data.ok) {
+        const suffix = data.duplicates_removed ? '，移除重复 ' + data.duplicates_removed + ' 条' : '';
+        setImportStatus('成功导入 ' + data.count + ' 人' + suffix, true);
+        showToast('成功导入 ' + data.count + ' 名员工', 'success');
+        employees = [];
+        loadAdminData();
+        loadPrizes();
+      } else {
+        setImportStatus(data.msg || '导入失败', false);
+        showToast(data.msg || '导入失败', 'error');
+      }
+      input.value = '';
+    }
+
+    async function loadAdminData() {
+      const data = await apiJson('/api/lucky/employees');
+      if (data.ok) {
+        document.getElementById('statTotal').textContent = data.total;
+        document.getElementById('statAvailable').textContent = data.available;
+        document.getElementById('statDrawn').textContent = data.total - data.available;
+      }
+      loadRecords();
+    }
+
+    function appendCell(row, value, className) {
+      const cell = document.createElement('td');
+      cell.textContent = value == null ? '' : String(value);
+      if (className) cell.className = className;
+      row.appendChild(cell);
+    }
+
+    async function loadRecords() {
+      const data = await apiJson('/api/lucky/records');
+      if (!data.ok) return;
+      const tbody = document.getElementById('recordsBody');
+      tbody.replaceChildren();
+      (data.records || []).forEach((record, index) => {
+        const row = document.createElement('tr');
+        appendCell(row, index + 1);
+        appendCell(row, record.name);
+        appendCell(row, record.department);
+        appendCell(row, record.base);
+        appendCell(row, record.prize);
+        appendCell(row, record.created_at);
+        tbody.appendChild(row);
+      });
+    }
+
+    function safeCsvCell(value) {
+      let text = value == null ? '' : String(value);
+      if (/^[=+\-@\t\r]/.test(text)) text = "'" + text;
+      return '"' + text.replace(/"/g, '""') + '"';
+    }
+
+    async function exportRecords() {
+      const data = await apiJson('/api/lucky/records');
+      if (!data.ok || !data.records || data.records.length === 0) {
+        showToast('暂无中奖记录', 'error');
+        return;
+      }
+      const rows = [['序号', '姓名', '部门', 'base地', '奖品', '时间']];
+      data.records.forEach((record, index) => {
+        rows.push([index + 1, record.name, record.department, record.base, record.prize, record.created_at]);
+      });
+      const csv = '\uFEFF' + rows.map(row => row.map(safeCsvCell).join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = '中奖名单.csv';
+      link.click();
+      URL.revokeObjectURL(link.href);
+    }
+
+    async function resetData() {
+      if (!destructiveActionsEnabled) {
+        showToast('重置功能当前已关闭', 'error');
+        return;
+      }
+      if (!confirm('确定重置所有抽奖数据？此操作不可恢复！')) return;
+      const data = await apiJson('/api/lucky/reset', {
+        method: 'POST', headers: writeHeaders()
+      });
+      if (data.ok) {
+        showToast('数据已重置', 'success');
+        employees = [];
+        loadPrizes();
+        loadAdminData();
+        document.getElementById('winnerName').textContent = '点击抽奖';
+        document.getElementById('winnerSub').textContent = '';
+        document.getElementById('winnerGrid').style.display = 'none';
+        document.getElementById('winnerGrid').replaceChildren();
+        document.getElementById('importStatus').replaceChildren();
+      } else {
+        showToast(data.msg || '重置失败', 'error');
+      }
+    }
+
+    if (!destructiveActionsEnabled) {
+      const input = document.getElementById('fileInput');
+      input.disabled = true;
+      const resetButton = document.querySelector('button[onclick="resetData()"]');
+      if (resetButton) resetButton.disabled = true;
+      setImportStatus('名单覆盖与重置功能默认关闭；需显式开启环境变量。', false);
+    }
+
+    loadPrizes();
+    loadRecords();
+  </script>
+</body>
+</html>
