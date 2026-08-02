@@ -1,0 +1,24 @@
+
+# Runtime secrets and data
+.env
+.env.local
+.env.test
+.env.production
+.htpasswd*
+data/
+shared/
+backups/
+__pycache__/
+*.py[cod]
+*.log
+*.db
+*.sqlite
+*.sqlite3
+*.csv
+*.xlsx
+*.xls
+*.zip
+*.tar.gz
+app.py.before_*
+*.before_*
+*.bak*
