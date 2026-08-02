@@ -1,0 +1,25 @@
+[Unit]
+Description=AI Quiz Application
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=quizapp
+Group=quizapp
+WorkingDirectory=/opt/quiz-web/test/current
+EnvironmentFile=/opt/quiz-web/test/shared/quiz-app.env
+ExecStart=/opt/quiz-web/test/venv/bin/gunicorn --config gunicorn.conf.py app:app
+Restart=always
+RestartSec=3
+TimeoutStopSec=30
+KillSignal=SIGQUIT
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/quiz-web/test/shared /opt/quiz-web/test/current/data
+
+[Install]
+WantedBy=multi-user.target
